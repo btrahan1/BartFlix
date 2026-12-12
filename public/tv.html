@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BartFlix — Living Room Theater</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #07080c;
+      color: #f8fafc;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ---- Idle / Welcome Netflix Lobby ---- */
+    #lobby {
+      position: fixed; inset: 0; z-index: 10;
+      background: radial-gradient(circle at 20% 20%, #2a0a12 0%, #0b0c12 48%, #06070a 100%);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 40px 56px;
+    }
+    .top-row {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      font-size: 46px; font-weight: 900; letter-spacing: 0.08em;
+      color: #e50914; text-shadow: 0 4px 28px rgba(229, 9, 20, 0.45);
+    }
+    .logo span { color: #f8fafc; font-weight: 300; letter-spacing: 0.04em; font-size: 20px; margin-left: 14px; opacity: 0.75; }
+    .pill {
+      padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      color: #cbd5e1;
+    }
+
+    .lobby-main {
+      display: flex; align-items: center; gap: 56px; flex: 1; min-height: 0; padding: 20px 0;
+    }
+    .qr-panel {
+      flex: 0 0 320px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+      padding: 26px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+    .qr-box {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 12px;
+      width: 240px; height: 240px;
+      margin: 0 auto 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .qr-box svg { width: 100%; height: 100%; display: block; }
+    .qr-panel h2 { font-size: 20px; margin-bottom: 6px; color: #ffffff; }
+    .qr-panel p { font-size: 13px; color: #94a3b8; line-height: 1.45; }
+    .qr-url {
+      margin-top: 10px; font-family: Consolas, monospace; font-size: 13px;
+      color: #38bdf8; word-break: break-all;
+    }
+
+    .shelf-panel {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px;
+      max-height: 100%; overflow-y: auto;
+    }
+    .shelf-panel h3 {
+      font-size: 14px; text-transform: uppercase; letter-spacing: 0.14em; color: #94a3b8;
+    }
+    .series-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px;
+    }
+    .series-card {
+      background: linear-gradient(145deg, #181b26, #10121a);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 20px;
+      cursor: pointer; transition: transform 0.16s, border-color 0.16s;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .series-card:hover { transform: translateY(-3px); border-color: #e50914; }
+    .series-badge {
+      display: inline-block; align-self: flex-start;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      background: rgba(229, 9, 20, 0.2); color: #ff6b72; border: 1px solid rgba(229,9,20,0.4);
+    }
+    .series-card h4 { font-size: 22px; font-weight: 800; color: #fff; }
+    .series-meta { font-size: 13px; color: #94a3b8; }
+
+    .footer-hint {
+      font-size: 13px; color: #64748b; display: flex; justify-content: space-between;
+    }
+
+    /* ---- Fullscreen Video Theater ---- */
+    #theater {
+      position: fixed; inset: 0; z-index: 20; background: #000;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #theater[hidden] { display: none; }
+    #video {
+      width: 100%; height: 100%; object-fit: contain; background: #000;
+    }
+
+    /* HUD bar (auto-hides during playback, appears on pause/mouse move) */
+    #hud {
+      position: fixed; inset: 0; z-index: 25; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 28px 40px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 72%, rgba(0,0,0,0.85) 100%);
+      opacity: 1; transition: opacity 0.35s;
+    }
+    #hud.hidden { opacity: 0; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .now-series { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #e50914; }
+    .now-title { font-size: 28px; font-weight: 800; margin-top: 2px; text-shadow: 0 2px 12px rgba(0,0,0,0.8); }
+    .hud-actions { pointer-events: auto; display: flex; gap: 10px; }
+    .hud-btn {
+      background: rgba(20, 24, 34, 0.8); color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 8px;
+      padding: 9px 15px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .hud-btn:hover { border-color: #e50914; background: rgba(229,9,20,0.25); }
+
+    .hud-bottom { pointer-events: auto; display: flex; flex-direction: column; gap: 10px; }
+    .prog-bar {
+      width: 100%; height: 6px; background: rgba(255,255,255,0.22);
+      border-radius: 999px; overflow: hidden; cursor: pointer;
+    }
+    .prog-fill { height: 100%; width: 0%; background: #e50914; }
+    .hud-controls { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #cbd5e1; }
+    .hud-controls .spacer { flex: 1; }
+
+    /* Netflix "Up Next" Countdown Card */
+    #upnext {
+      position: fixed; right: 44px; bottom: 96px; z-index: 30;
+      background: rgba(12, 14, 22, 0.94); border: 1px solid rgba(229, 9, 20, 0.65);
+      border-radius: 16px; padding: 20px 24px; width: 360px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #upnext[hidden] { display: none; }
+    .upnext-kicker { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #e50914; }
+    .upnext-title { font-size: 19px; font-weight: 800; color: #fff; }
+    .upnext-row { display: flex; gap: 10px; margin-top: 4px; }
+    .upnext-row button {
+      flex: 1; padding: 10px; border-radius: 8px; border: none; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-red { background: #e50914; color: #fff; }
+    .btn-ghost { background: rgba(255,255,255,0.12); color: #e2e8f0; }
+
+    /* Autoplay unlock toast if browser blocks unmuted autoplay before first click */
+    #unmute-toast {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 40;
+      background: rgba(229, 9, 20, 0.95); color: #fff; border: none; border-radius: 14px;
+      padding: 18px 28px; font-size: 18px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+    }
+    #unmute-toast[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div id="lobby">
+    <div class="top-row">
+      <div class="logo">BARTFLIX <span>PRIVATE THEATER</span></div>
+      <div class="pill" id="conn-pill">Waiting for Phone Remote…</div>
+    </div>
+
+    <div class="lobby-main">
+      <div class="qr-panel">
+        <div class="qr-box" id="qr-box">Loading QR…</div>
+        <h2>Scan for Phone Remote</h2>
+        <p>Cast this tab to your TV, scan with your phone on Wi-Fi, pick a Book &amp; Chapter, and sit back!</p>
+        <div class="qr-url" id="qr-url"></div>
+      </div>
+
+      <div class="shelf-panel">
+        <h3>Your Animated Library (Click Any Book or Use Phone Remote)</h3>
+        <div class="series-grid" id="series-grid"></div>
+      </div>
+    </div>
+
+    <div class="footer-hint">
+      <span>Space: Play/Pause · ←/→: Skip 10s · N/P: Next/Prev Chapter · F: Fullscreen · Esc: Lobby</span>
+      <span id="lib-count">Scanning library…</span>
+    </div>
+  </div>
+
+  <div id="theater" hidden>
+    <video id="video" playsinline></video>
+    <div id="hud">
+      <div class="hud-top">
+        <div>
+          <div class="now-series" id="now-series">BARTFLIX</div>
+          <div class="now-title" id="now-title">Episode</div>
+        </div>
+        <div class="hud-actions">
+          <button class="hud-btn" id="btn-fs">⛶ Fullscreen</button>
+          <button class="hud-btn" id="btn-lobby">⏹ Library</button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div class="prog-bar" id="prog-bar"><div class="prog-fill" id="prog-fill"></div></div>
+        <div class="hud-controls">
+          <button class="hud-btn" id="btn-prev">⏮ Prev</button>
+          <button class="hud-btn" id="btn-play">⏸ Pause</button>
+          <button class="hud-btn" id="btn-next">⏭ Next</button>
+          <span id="time-label">0:00 / 0:00</span>
+          <div class="spacer"></div>
+          <span id="autoplay-label">Auto-Play Next: ON</span>
+        </div>
+      </div>
+    </div>
+    <div id="upnext" hidden>
+      <div class="upnext-kicker" id="upnext-kicker">UP NEXT IN 5s</div>
+      <div class="upnext-title" id="upnext-title">Next Chapter</div>
+      <div class="upnext-row">
+        <button class="btn-red" id="upnext-play">▶ Play Now</button>
+        <button class="btn-ghost" id="upnext-cancel">Cancel</button>
+      </div>
+    </div>
+    <button id="unmute-toast" hidden>🔊 Click Once to Enable Sound</button>
+  </div>
+
+  <script>
+    const lobby = document.getElementById('lobby');
+    const theater = document.getElementById('theater');
+    const video = document.getElementById('video');
+    const hud = document.getElementById('hud');
+    const nowSeries = document.getElementById('now-series');
+    const nowTitle = document.getElementById('now-title');
+    const progBar = document.getElementById('prog-bar');
+    const progFill = document.getElementById('prog-fill');
+    const timeLabel = document.getElementById('time-label');
+    const btnPlay = document.getElementById('btn-play');
+    const autoplayLabel = document.getElementById('autoplay-label');
+    const upnextEl = document.getElementById('upnext');
+    const upnextKicker = document.getElementById('upnext-kicker');
+    const upnextTitle = document.getElementById('upnext-title');
+    const unmuteToast = document.getElementById('unmute-toast');
+    const connPill = document.getElementById('conn-pill');
+    const seriesGrid = document.getElementById('series-grid');
+    const libCount = document.getElementById('lib-count');
+
+    let library = [];
+    let currentSeries = null;
+    let currentIndex = -1;
+    let autoPlay = true;
+    let upNextTimer = null;
+    let hudTimer = null;
+    let ws = null;
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function showHud(keepOpen = false) {
+      hud.classList.remove('hidden');
+      if (hudTimer) clearTimeout(hudTimer);
+      if (!keepOpen && !video.paused) {
+        hudTimer = setTimeout(() => hud.classList.add('hidden'), 3200);
+      }
+    }
+
+    function clearUpNext() {
+      if (upNextTimer) { clearInterval(upNextTimer); upNextTimer = null; }
+      upnextEl.hidden = true;
+    }
+
+    function sendState() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const ep = currentSeries && currentIndex >= 0 ? currentSeries.episodes[currentIndex] : null;
+      ws.send(JSON.stringify({
+        type: 'state',
+        status: theater.hidden ? 'idle' : (video.paused ? 'paused' : 'playing'),
+        seriesId: currentSeries?.id ?? null,
+        seriesTitle: currentSeries?.title ?? null,
+        episodeId: ep?.id ?? null,
+        episodeTitle: ep?.title ?? null,
+        chapterNumber: ep?.chapterNumber ?? null,
+        currentTime: video.currentTime || 0,
+        duration: video.duration || 0,
+        volume: video.volume,
+        autoPlay,
+      }));
+    }
+
+    async function loadLibrary() {
+      const res = await fetch('/api/library');
+      const data = await res.json();
+      library = data.series || [];
+      libCount.textContent = `${library.length} collection(s) · ${data.totalEpisodes || 0} video(s) ready`;
+      seriesGrid.innerHTML = '';
+      for (const s of library) {
+        const card = document.createElement('div');
+        card.className = 'series-card';
+        card.innerHTML = `
+          <span class="series-badge">${s.isBook ? 'BOOK SERIES' : 'SHORTS'}</span>
+          <h4>${s.title}</h4>
+          <div class="series-meta">${s.episodes.length} episode${s.episodes.length === 1 ? '' : 's'} · ${s.subtitle}</div>
+        `;
+        card.onclick = () => playEpisode(s.id, s.episodes[0]?.id);
+        seriesGrid.appendChild(card);
+      }
+    }
+
+    async function loadQr() {
+      const res = await fetch('/api/qr');
+      const data = await res.json();
+      document.getElementById('qr-box').innerHTML = data.svg;
+      document.getElementById('qr-url').textContent = data.url;
+    }
+
+    async function playEpisode(seriesId, episodeId) {
+      clearUpNext();
+      if (!library.length) await loadLibrary();
+      let s = library.find((x) => x.id === seriesId);
+      if (!s) {
+        await loadLibrary();
+        s = library.find((x) => x.id === seriesId);
+      }
+      if (!s) return;
+      let idx = s.episodes.findIndex((e) => e.id === episodeId);
+      if (idx < 0) idx = 0;
+      const ep = s.episodes[idx];
+      if (!ep) return;
+
+      currentSeries = s;
+      currentIndex = idx;
+      nowSeries.textContent = s.title;
+      nowTitle.textContent = ep.title;
+      lobby.hidden = true;
+      theater.hidden = false;
+
+      video.src = ep.videoUrl;
+      video.currentTime = 0;
+      try {
+        await video.play();
+        unmuteToast.hidden = true;
+      } catch {
+        // Browser requires one click on TV tab for unmuted autoplay
+        video.muted = true;
+        try { await video.play(); } catch {}
+        unmuteToast.hidden = false;
+      }
+      btnPlay.textContent = video.paused ? '▶ Play' : '⏸ Pause';
+      showHud();
+      sendState();
+    }
+
+    function stopToLobby() {
+      clearUpNext();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      theater.hidden = true;
+      lobby.hidden = false;
+      currentIndex = -1;
+      void loadLibrary();
+      sendState();
+    }
+
+    function nextEpisode() {
+      if (!currentSeries) return;
+      if (currentIndex + 1 < currentSeries.episodes.length) {
+        void playEpisode(currentSeries.id, currentSeries.episodes[currentIndex + 1].id);
+      } else {
+        stopToLobby();
+      }
+    }
+
+    function prevEpisode() {
+      if (!currentSeries) return;
+      if (video.currentTime > 4) {
+        video.currentTime = 0;
+        return;
+      }
+      if (currentIndex > 0) {
+        void playEpisode(currentSeries.id, currentSeries.episodes[currentIndex - 1].id);
+      }
+    }
+
+    function startUpNextCountdown() {
+      if (!autoPlay || !currentSeries || currentIndex + 1 >= currentSeries.episodes.length) {
+        showHud(true);
+        return;
+      }
+      const nextEp = currentSeries.episodes[currentIndex + 1];
+      let sec = 5;
+      upnextTitle.textContent = nextEp.title;
+      upnextKicker.textContent = `UP NEXT IN ${sec}s`;
+      upnextEl.hidden = false;
+      clearInterval(upNextTimer);
+      upNextTimer = setInterval(() => {
+        sec--;
+        if (sec <= 0) {
+          clearUpNext();
+          nextEpisode();
+        } else {
+          upnextKicker.textContent = `UP NEXT IN ${sec}s`;
+        }
+      }, 1000);
+    }
+
+    video.addEventListener('timeupdate', () => {
+      const pct = video.duration ? (video.currentTime / video.duration) * 100 : 0;
+      progFill.style.width = `${pct}%`;
+      timeLabel.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`;
+    });
+    video.addEventListener('play', () => {
+      btnPlay.textContent = '⏸ Pause';
+      showHud();
+      sendState();
+    });
+    video.addEventListener('pause', () => {
+      btnPlay.textContent = '▶ Play';
+      showHud(true);
+      sendState();
+    });
+    video.addEventListener('ended', () => {
+      sendState();
+      startUpNextCountdown();
+    });
+
+    unmuteToast.onclick = () => {
+      video.muted = false;
+      unmuteToast.hidden = true;
+      void video.play();
+    };
+    document.getElementById('btn-play').onclick = () => video.paused ? video.play() : video.pause();
+    document.getElementById('btn-prev').onclick = prevEpisode;
+    document.getElementById('btn-next').onclick = nextEpisode;
+    document.getElementById('btn-lobby').onclick = stopToLobby;
+    document.getElementById('btn-fs').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+    document.getElementById('upnext-play').onclick = () => { clearUpNext(); nextEpisode(); };
+    document.getElementById('upnext-cancel').onclick = () => { clearUpNext(); showHud(true); };
+    progBar.onclick = (e) => {
+      if (!video.duration) return;
+      const r = progBar.getBoundingClientRect();
+      video.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * video.duration;
+      sendState();
+    };
+    theater.addEventListener('mousemove', () => showHud());
+
+    window.addEventListener('keydown', (e) => {
+      if (theater.hidden) return;
+      if (e.code === 'Space') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+      else if (e.key === 'ArrowRight') { video.currentTime = Math.min(video.duration || 0, video.currentTime + 10); }
+      else if (e.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - 10); }
+      else if (e.key.toLowerCase() === 'n') nextEpisode();
+      else if (e.key.toLowerCase() === 'p') prevEpisode();
+      else if (e.key.toLowerCase() === 'f') document.getElementById('btn-fs').click();
+      else if (e.key === 'Escape') stopToLobby();
+    });
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'register', role: 'tv' }));
+        connPill.textContent = '📺 TV Ready · Scan QR on Phone';
+        sendState();
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type !== 'cmd') return;
+          switch (msg.action) {
+            case 'playEpisode':
+              void playEpisode(msg.seriesId, msg.episodeId);
+              break;
+            case 'togglePlay':
+              if (!theater.hidden) video.paused ? video.play() : video.pause();
+              break;
+            case 'play':
+              if (!theater.hidden) video.play();
+              break;
+            case 'pause':
+              if (!theater.hidden) video.pause();
+              break;
+            case 'stop':
+              stopToLobby();
+              break;
+            case 'next':
+              nextEpisode();
+              break;
+            case 'prev':
+              prevEpisode();
+              break;
+            case 'seek':
+              if (!theater.hidden && Number.isFinite(msg.time)) {
+                video.currentTime = Math.max(0, Math.min(video.duration || 0, msg.time));
+                sendState();
+              }
+              break;
+            case 'setVolume':
+              if (Number.isFinite(msg.volume)) {
+                video.muted = false;
+                video.volume = Math.max(0, Math.min(1, msg.volume));
+                sendState();
+              }
+              break;
+            case 'setAutoPlay':
+              autoPlay = Boolean(msg.autoPlay);
+              autoplayLabel.textContent = `Auto-Play Next: ${autoPlay ? 'ON' : 'OFF'}`;
+              if (!autoPlay) clearUpNext();
+              sendState();
+              break;
+          }
+        } catch {}
+      };
+      ws.onclose = () => {
+        connPill.textContent = 'Reconnecting…';
+        setTimeout(connectWs, 1500);
+      };
+    }
+
+    setInterval(sendState, 500);
+    setInterval(() => { if (!lobby.hidden) void loadLibrary(); }, 15000);
+    void loadQr();
+    void loadLibrary();
+    connectWs();
+  </script>
+</body>
+</html>

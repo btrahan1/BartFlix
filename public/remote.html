@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BartFlix — Phone Remote</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #090a0f;
+      color: #f8fafc;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 185px;
+    }
+
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(9, 10, 15, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { font-size: 24px; font-weight: 900; letter-spacing: 0.08em; color: #e50914; }
+    .tv-status {
+      font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); color: #94a3b8;
+    }
+    .tv-status.online { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+
+    main { padding: 16px; max-width: 680px; margin: 0 auto; }
+
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .section-head h2 {
+      font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: #94a3b8;
+    }
+    .back-btn {
+      background: #171a24; color: #f8fafc; border: 1px solid #2b3142;
+      border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Series Cards */
+    .series-list { display: flex; flex-direction: column; gap: 12px; }
+    .series-card {
+      background: linear-gradient(145deg, #171a26, #10121a);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      cursor: pointer;
+    }
+    .series-card:active { transform: scale(0.985); border-color: #e50914; }
+    .series-badge {
+      display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+      padding: 2px 8px; border-radius: 999px; margin-bottom: 6px;
+      background: rgba(229,9,20,0.2); color: #ff6b72;
+    }
+    .series-card h3 { font-size: 20px; font-weight: 800; }
+    .series-card p { font-size: 13px; color: #94a3b8; margin-top: 3px; }
+    .chev { font-size: 22px; color: #64748b; }
+
+    /* Episode Rows */
+    .ep-list { display: flex; flex-direction: column; gap: 8px; }
+    .ep-row {
+      background: #141722; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 12px 14px;
+      display: flex; align-items: center; gap: 12px; cursor: pointer;
+    }
+    .ep-row.playing { border-color: #e50914; background: #231117; }
+    .ep-num {
+      flex: 0 0 38px; height: 38px; border-radius: 10px;
+      background: rgba(255,255,255,0.07); color: #cbd5e1;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px;
+    }
+    .ep-row.playing .ep-num { background: #e50914; color: #fff; }
+    .ep-info { flex: 1; min-width: 0; }
+    .ep-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+    .ep-meta { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .ep-play {
+      flex: 0 0 auto; background: #e50914; color: #fff; border: none;
+      border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 800;
+    }
+
+    /* Sticky Bottom TV Remote Dock */
+    #remote-dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      background: rgba(14, 16, 24, 0.97);
+      border-top: 1px solid rgba(229, 9, 20, 0.45);
+      padding: 12px 16px 16px;
+      backdrop-filter: blur(12px);
+    }
+    .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .dock-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dock-title { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dock-time { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+    #scrub { width: 100%; accent-color: #e50914; height: 22px; }
+    .btn-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .rbtn {
+      background: #1c2030; color: #f8fafc; border: 1px solid #2e3448;
+      border-radius: 10px; padding: 12px 6px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .rbtn.primary { background: #e50914; border-color: #e50914; }
+    .rbtn:active { transform: scale(0.95); }
+    .opt-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: #cbd5e1;
+    }
+    .opt-row label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .opt-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #e50914; }
+
+    /* Optional Local Phone Player Modal */
+    #phone-player {
+      position: fixed; inset: 0; z-index: 50; background: #000;
+      display: flex; flex-direction: column;
+    }
+    #phone-player[hidden] { display: none; }
+    #phone-player-top {
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+      background: #0d0f17;
+    }
+    #phone-video { flex: 1; width: 100%; background: #000; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">BARTFLIX</div>
+    <div class="tv-status" id="tv-status">Scanning TVs…</div>
+  </header>
+
+  <div style="background:#111420; border-bottom:1px solid rgba(255,255,255,0.08); padding:10px 16px;">
+    <div style="max-width:680px; margin:0 auto; display:flex; align-items:center; gap:8px;">
+      <span style="font-size:12px; font-weight:800; color:#94a3b8; white-space:nowrap;">PLAY ON:</span>
+      <select id="target-select" style="flex:1; background:#1a1f2e; color:#f8fafc; border:1px solid #2e364d; border-radius:8px; padding:8px 10px; font-size:14px; font-weight:700;">
+        <option value="phone">📱 This Phone</option>
+      </select>
+      <button class="back-btn" id="rescan-btn" title="Rescan Wi-Fi for Chromecasts">↻</button>
+    </div>
+    <div id="cast-err" style="max-width:680px; margin:4px auto 0; font-size:12px; color:#f87171;"></div>
+  </div>
+
+  <main>
+    <div id="view-books">
+      <div class="section-head">
+        <h2>Your Books &amp; Series</h2>
+        <button class="back-btn" id="refresh-btn">↻ Refresh</button>
+      </div>
+      <div class="series-list" id="series-list">Loading library…</div>
+    </div>
+
+    <div id="view-episodes" hidden>
+      <div class="section-head">
+        <button class="back-btn" id="back-btn">← All Books</button>
+        <h2 id="ep-series-title">Series</h2>
+      </div>
+      <div class="ep-list" id="ep-list"></div>
+    </div>
+  </main>
+
+  <div id="remote-dock">
+    <div class="dock-inner">
+      <div class="dock-now">
+        <div class="dock-title" id="dock-title">Tap a book &amp; chapter to play on TV</div>
+        <div class="dock-time" id="dock-time">0:00 / 0:00</div>
+      </div>
+      <input type="range" id="scrub" min="0" max="1000" value="0" />
+      <div class="btn-row">
+        <button class="rbtn" id="btn-prev" title="Previous Chapter">⏮</button>
+        <button class="rbtn primary" id="btn-play" title="Play / Pause">⏯</button>
+        <button class="rbtn" id="btn-stop" title="Stop to Lobby">⏹</button>
+        <button class="rbtn" id="btn-next" title="Next Chapter">⏭</button>
+        <button class="rbtn" id="btn-local" title="Watch on Phone Instead">📱</button>
+      </div>
+      <div class="opt-row">
+        <label><input type="checkbox" id="autoplay-check" checked /> Auto-Play Next Chapter</label>
+        <span id="watched-count"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="phone-player" hidden>
+    <div id="phone-player-top">
+      <strong id="phone-title">Playing on Phone</strong>
+      <button class="back-btn" id="phone-close">✕ Close</button>
+    </div>
+    <video id="phone-video" controls playsinline></video>
+  </div>
+
+  <script>
+    const tvStatusEl = document.getElementById('tv-status');
+    const targetSelect = document.getElementById('target-select');
+    const rescanBtn = document.getElementById('rescan-btn');
+    const castErrEl = document.getElementById('cast-err');
+    const viewBooks = document.getElementById('view-books');
+    const viewEpisodes = document.getElementById('view-episodes');
+    const seriesListEl = document.getElementById('series-list');
+    const epSeriesTitle = document.getElementById('ep-series-title');
+    const epListEl = document.getElementById('ep-list');
+    const dockTitle = document.getElementById('dock-title');
+    const dockTime = document.getElementById('dock-time');
+    const scrub = document.getElementById('scrub');
+    const btnPlay = document.getElementById('btn-play');
+    const autoplayCheck = document.getElementById('autoplay-check');
+    const phonePlayer = document.getElementById('phone-player');
+    const phoneVideo = document.getElementById('phone-video');
+    const phoneTitle = document.getElementById('phone-title');
+
+    let library = [];
+    let castDevices = [];
+    let selectedSeriesId = null;
+    let tvState = { status: 'idle', tvConnected: false, castActive: false, duration: 0, currentTime: 0, episodeId: null, seriesId: null };
+    let phoneQueue = { series: null, index: -1 };
+    let isScrubbing = false;
+    let ws = null;
+
+    function rebuildTargets() {
+      const prev = targetSelect.value;
+      targetSelect.innerHTML = '';
+      for (const d of castDevices) {
+        const opt = document.createElement('option');
+        opt.value = `cast:${d.id}`;
+        opt.textContent = `📺 ${d.name} (Chromecast)`;
+        targetSelect.appendChild(opt);
+      }
+      if (tvState.tvConnected) {
+        const opt = document.createElement('option');
+        opt.value = 'tv';
+        opt.textContent = '🖥️ PC TV Browser Tab';
+        targetSelect.appendChild(opt);
+      }
+      const phoneOpt = document.createElement('option');
+      phoneOpt.value = 'phone';
+      phoneOpt.textContent = '📱 Watch on This Phone';
+      targetSelect.appendChild(phoneOpt);
+
+      if (prev && Array.from(targetSelect.options).some((o) => o.value === prev)) {
+        targetSelect.value = prev;
+      } else if (castDevices.length > 0) {
+        targetSelect.value = `cast:${castDevices[0].id}`;
+      } else if (tvState.tvConnected) {
+        targetSelect.value = 'tv';
+      } else {
+        targetSelect.value = 'phone';
+      }
+    }
+
+    async function loadCastDevices(rescan = false) {
+      try {
+        const res = await fetch(rescan ? '/api/cast/rescan' : '/api/cast/devices', {
+          method: rescan ? 'POST' : 'GET',
+        });
+        const data = await res.json();
+        castDevices = data.devices || [];
+        rebuildTargets();
+        if (castDevices.length > 0) {
+          tvStatusEl.textContent = `📺 ${castDevices.length} TV${castDevices.length === 1 ? '' : 's'} Found`;
+          tvStatusEl.classList.add('online');
+        }
+      } catch {}
+    }
+
+    rescanBtn.onclick = async () => {
+      rescanBtn.disabled = true;
+      castErrEl.textContent = 'Scanning Wi-Fi for Chromecasts…';
+      await loadCastDevices(true);
+      castErrEl.textContent = castDevices.length ? '' : 'No Chromecasts found on Wi-Fi.';
+      rescanBtn.disabled = false;
+    };
+
+    const WATCHED_KEY = 'bartflix_watched_v1';
+    function getWatched() {
+      try { return new Set(JSON.parse(localStorage.getItem(WATCHED_KEY) || '[]')); }
+      catch { return new Set(); }
+    }
+    function markWatched(epId) {
+      const s = getWatched();
+      s.add(epId);
+      localStorage.setItem(WATCHED_KEY, JSON.stringify([...s]));
+    }
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function sendCmd(action, extra = {}) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'cmd', action, ...extra }));
+      }
+    }
+
+    async function loadLibrary() {
+      const res = await fetch('/api/library');
+      const data = await res.json();
+      library = data.series || [];
+      renderBooks();
+      if (selectedSeriesId) renderEpisodes(selectedSeriesId);
+    }
+
+    function renderBooks() {
+      seriesListEl.innerHTML = '';
+      if (!library.length) {
+        seriesListEl.innerHTML = '<p style="color:#94a3b8;">No rendered MP4s found yet.</p>';
+        return;
+      }
+      for (const s of library) {
+        const card = document.createElement('div');
+        card.className = 'series-card';
+        card.innerHTML = `
+          <div>
+            <span class="series-badge">${s.isBook ? 'BOOK SERIES' : 'SHORTS'}</span>
+            <h3>${s.title}</h3>
+            <p>${s.episodes.length} chapter${s.episodes.length === 1 ? '' : 's'} · ${s.subtitle}</p>
+          </div>
+          <div class="chev">›</div>
+        `;
+        card.onclick = () => openSeries(s.id);
+        seriesListEl.appendChild(card);
+      }
+    }
+
+    function openSeries(seriesId) {
+      selectedSeriesId = seriesId;
+      viewBooks.hidden = true;
+      viewEpisodes.hidden = false;
+      renderEpisodes(seriesId);
+    }
+
+    function renderEpisodes(seriesId) {
+      const s = library.find((x) => x.id === seriesId);
+      if (!s) return;
+      epSeriesTitle.textContent = `${s.title} (${s.episodes.length})`;
+      epListEl.innerHTML = '';
+      const watched = getWatched();
+
+      s.episodes.forEach((ep, idx) => {
+        const isPlaying = tvState.episodeId === ep.id && tvState.status !== 'idle';
+        const row = document.createElement('div');
+        row.className = 'ep-row' + (isPlaying ? ' playing' : '');
+        const mb = (ep.sizeBytes / 1024 / 1024).toFixed(1);
+        const badge = watched.has(ep.id) ? ' · ✓ Watched' : '';
+        row.innerHTML = `
+          <div class="ep-num">${ep.chapterNumber ?? (idx + 1)}</div>
+          <div class="ep-info">
+            <div class="ep-title">${ep.title}</div>
+            <div class="ep-meta">${mb} MB${badge}</div>
+          </div>
+          <button class="ep-play">${isPlaying ? '▶ TV' : '▶'}</button>
+        `;
+        row.onclick = () => {
+          castErrEl.textContent = '';
+          markWatched(ep.id);
+          const target = targetSelect.value;
+          if (target.startsWith('cast:')) {
+            const deviceId = target.slice(5);
+            dockTitle.textContent = `Casting ${ep.title}…`;
+            sendCmd('playEpisode', { target: 'chromecast', deviceId, seriesId: s.id, episodeId: ep.id });
+          } else if (target === 'tv' && tvState.tvConnected) {
+            sendCmd('playEpisode', { target: 'tv', seriesId: s.id, episodeId: ep.id });
+          } else {
+            openPhonePlayer(s, idx);
+          }
+          renderEpisodes(seriesId);
+        };
+        epListEl.appendChild(row);
+      });
+    }
+
+    function openPhonePlayer(series, idx) {
+      const ep = series?.episodes?.[idx];
+      if (!ep) return;
+      phoneQueue = { series, index: idx };
+      markWatched(ep.id);
+      phoneTitle.textContent = `${series.title} · ${ep.title}`;
+      phoneVideo.src = ep.videoUrl;
+      phonePlayer.hidden = false;
+      void phoneVideo.play();
+    }
+
+    phoneVideo.addEventListener('ended', () => {
+      if (autoplayCheck.checked && phoneQueue.series && phoneQueue.index + 1 < phoneQueue.series.episodes.length) {
+        openPhonePlayer(phoneQueue.series, phoneQueue.index + 1);
+      }
+    });
+
+    document.getElementById('phone-close').onclick = () => {
+      phoneVideo.pause();
+      phoneVideo.removeAttribute('src');
+      phonePlayer.hidden = true;
+    };
+
+    document.getElementById('back-btn').onclick = () => {
+      selectedSeriesId = null;
+      viewEpisodes.hidden = true;
+      viewBooks.hidden = false;
+    };
+    document.getElementById('refresh-btn').onclick = () => void loadLibrary();
+
+    btnPlay.onclick = () => sendCmd('togglePlay');
+    document.getElementById('btn-stop').onclick = () => sendCmd('stop');
+    document.getElementById('btn-next').onclick = () => sendCmd('next');
+    document.getElementById('btn-prev').onclick = () => sendCmd('prev');
+    document.getElementById('btn-local').onclick = () => {
+      const s = library.find((x) => x.id === (tvState.seriesId || selectedSeriesId)) ?? library[0];
+      const idx = Math.max(0, s?.episodes.findIndex((e) => e.id === tvState.episodeId) ?? 0);
+      if (s) openPhonePlayer(s, idx);
+    };
+
+    autoplayCheck.onchange = () => sendCmd('setAutoPlay', { autoPlay: autoplayCheck.checked });
+
+    scrub.addEventListener('pointerdown', () => { isScrubbing = true; });
+    scrub.addEventListener('change', () => {
+      if (tvState.duration > 0) {
+        sendCmd('seek', { time: (Number(scrub.value) / 1000) * tvState.duration });
+      }
+      isScrubbing = false;
+    });
+
+    function applyTvState(st) {
+      tvState = st;
+      if (Array.isArray(st.castDevices) && st.castDevices.length !== castDevices.length) {
+        castDevices = st.castDevices;
+        rebuildTargets();
+      }
+      if (st.error) castErrEl.textContent = st.error;
+      if (st.castActive && st.castDeviceName) {
+        tvStatusEl.textContent = `📺 Casting: ${st.castDeviceName}`;
+        tvStatusEl.classList.add('online');
+      } else if (castDevices.length > 0) {
+        tvStatusEl.textContent = `📺 ${castDevices.length} TV${castDevices.length === 1 ? '' : 's'} Ready`;
+        tvStatusEl.classList.add('online');
+      } else if (st.tvConnected) {
+        tvStatusEl.textContent = '🖥️ PC TV Connected';
+        tvStatusEl.classList.add('online');
+      } else {
+        tvStatusEl.textContent = '📱 Phone Mode';
+        tvStatusEl.classList.remove('online');
+      }
+      if (st.status === 'idle' || !st.episodeTitle) {
+        dockTitle.textContent = castDevices.length ? 'Pick a Book & Chapter to Cast!' : 'Tap any chapter to play';
+        dockTime.textContent = '0:00 / 0:00';
+        btnPlay.textContent = '▶';
+      } else {
+        dockTitle.textContent = `${st.seriesTitle ? st.seriesTitle + ' · ' : ''}${st.episodeTitle}`;
+        dockTime.textContent = `${fmtTime(st.currentTime)} / ${fmtTime(st.duration)}`;
+        btnPlay.textContent = st.status === 'playing' ? '⏸' : '▶';
+        if (!isScrubbing && st.duration > 0) {
+          scrub.value = String(Math.round((st.currentTime / st.duration) * 1000));
+        }
+      }
+      if (typeof st.autoPlay === 'boolean') autoplayCheck.checked = st.autoPlay;
+      if (selectedSeriesId) renderEpisodes(selectedSeriesId);
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'register', role: 'remote' }));
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') applyTvState(msg);
+        } catch {}
+      };
+      ws.onclose = () => setTimeout(connectWs, 1500);
+    }
+
+    void loadLibrary();
+    void loadCastDevices();
+    connectWs();
+  </script>
+</body>
+</html>
