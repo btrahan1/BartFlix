@@ -33,8 +33,10 @@ export interface Episode {
   mp4File: string;
   videoUrl: string;
   coverUrl: string | null;
+  cutLabel: string;
   sizeBytes: number;
   updatedAt: string;
+  mtimeMs: number;
 }
 
 export interface SeriesGroup {
@@ -72,7 +74,7 @@ function resolveSeriesMeta(
   // Merge Kung Fu Kevin chapters seamlessly (including Ch 17-22 saved from the 'manuscript' folder)
   if (
     /kung[\s_-]*fu[\s_-]*kevin/.test(combined)
-    || (rawSlug === 'manuscript' && chapterNumber !== null)
+    || (rawSlug === 'manuscript' && chapterNumber !== null && chapterNumber >= 17 && chapterNumber <= 22)
   ) {
     return {
       seriesId: 'kung-fu-kevin',
@@ -125,28 +127,51 @@ async function scanLibrary(): Promise<SeriesGroup[]> {
     const outFiles = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith('.mp4'));
     if (outFiles.length === 0) continue;
 
-    // Pick newest MP4 in this project's out/ folder
+    // Smart Cut Picker: prefer newest upgraded cut (-animated / -live-action) over older stills,
+    // or newest mtimeMs overall if all cuts are the same tier.
+    const cutTier = (name: string): number => {
+      if (/-animated\.mp4$/i.test(name)) return 2;
+      if (/-live-action\.mp4$/i.test(name)) return 1;
+      return 0;
+    };
     let bestFile = outFiles[0];
     let bestStat = await stat(join(outDir, bestFile));
+    let bestTier = cutTier(bestFile);
     for (let i = 1; i < outFiles.length; i++) {
-      const st = await stat(join(outDir, outFiles[i]));
-      if (st.mtimeMs > bestStat.mtimeMs) {
-        bestFile = outFiles[i];
+      const f = outFiles[i];
+      const st = await stat(join(outDir, f));
+      const tier = cutTier(f);
+      if (tier > bestTier || (tier === bestTier && st.mtimeMs > bestStat.mtimeMs)) {
+        bestFile = f;
         bestStat = st;
+        bestTier = tier;
       }
     }
 
-    // Read screenplay.json metadata if present
+    // Read screenplay.json metadata (title, seriesSlug, and whether it has 3D cel-shaded action beats)
     let spTitle = projName;
     let spSeriesSlug: string | undefined;
+    let has3d = false;
     try {
       const raw = await readFile(join(PROJECTS_DIR, projName, 'screenplay.json'), 'utf8');
-      const sp = JSON.parse(raw) as { title?: string; seriesSlug?: string };
+      const sp = JSON.parse(raw) as {
+        title?: string;
+        seriesSlug?: string;
+        scenes?: Array<{ beats?: Array<{ scene3d?: unknown }> }>;
+      };
       if (typeof sp.title === 'string' && sp.title.trim()) spTitle = sp.title.trim();
       if (typeof sp.seriesSlug === 'string' && sp.seriesSlug.trim()) spSeriesSlug = sp.seriesSlug.trim();
+      has3d = Boolean(sp.scenes?.some((s) => s.beats?.some((b) => Boolean(b.scene3d))));
     } catch {
       // ok
     }
+
+    const cutLabel =
+      has3d && /-animated\.mp4$/i.test(bestFile) ? '3D + Lip-Sync'
+      : has3d ? '3D Action'
+      : /-animated\.mp4$/i.test(bestFile) ? 'Animated'
+      : /-live-action\.mp4$/i.test(bestFile) ? 'Live Action'
+      : '';
 
     // Optional cover image in projects/<proj>/media/cover.*
     let coverUrl: string | null = null;
@@ -165,10 +190,12 @@ async function scanLibrary(): Promise<SeriesGroup[]> {
       chapterNumber: meta.chapterNumber,
       title: cleanEpisodeTitle(spTitle, projName, meta.chapterNumber),
       mp4File: bestFile,
-      videoUrl: `/video/${encodeURIComponent(projName)}/${encodeURIComponent(bestFile)}`,
+      videoUrl: `/video/${encodeURIComponent(projName)}/${encodeURIComponent(bestFile)}?v=${Math.floor(bestStat.mtimeMs)}`,
       coverUrl,
+      cutLabel,
       sizeBytes: bestStat.size,
       updatedAt: bestStat.mtime.toISOString(),
+      mtimeMs: bestStat.mtimeMs,
     };
 
     let group = seriesMap.get(meta.seriesId);
@@ -188,15 +215,34 @@ async function scanLibrary(): Promise<SeriesGroup[]> {
   }
 
   // Sort episodes inside each series (chapter 1..N for books; newest first for shorts)
+  // and deduplicate re-rendered chapter numbers in books (keep the upgraded/newest cut).
   const result = Array.from(seriesMap.values());
   for (const g of result) {
     if (g.isBook) {
+      const byChapter = new Map<number, Episode>();
+      const unnumbered: Episode[] = [];
+      for (const ep of g.episodes) {
+        if (ep.chapterNumber === null) {
+          unnumbered.push(ep);
+          continue;
+        }
+        const prev = byChapter.get(ep.chapterNumber);
+        if (!prev || ep.mtimeMs > prev.mtimeMs) {
+          byChapter.set(ep.chapterNumber, ep);
+        }
+      }
+      g.episodes = [...byChapter.values(), ...unnumbered];
       g.episodes.sort((a, b) => {
         const na = a.chapterNumber ?? 99999;
         const nb = b.chapterNumber ?? 99999;
         if (na !== nb) return na - nb;
         return a.projectName.localeCompare(b.projectName, undefined, { numeric: true });
       });
+      const upgradedCount = g.episodes.filter((e) => e.cutLabel).length;
+      if (upgradedCount > 0) {
+        const has3dSeries = g.episodes.some((e) => e.cutLabel.includes('3D'));
+        g.subtitle = has3dSeries ? '✨ 3D + Lip-Sync Series' : '✨ Animated Series';
+      }
     } else {
       g.episodes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }

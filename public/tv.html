@@ -332,7 +332,7 @@
 
       currentSeries = s;
       currentIndex = idx;
-      nowSeries.textContent = s.title;
+      nowSeries.textContent = ep.cutLabel ? `${s.title} · ✨ ${ep.cutLabel}` : s.title;
       nowTitle.textContent = ep.title;
       lobby.hidden = true;
       theater.hidden = false;
