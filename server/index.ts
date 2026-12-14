@@ -84,6 +84,16 @@ function resolveSeriesMeta(
     };
   }
 
+  // Dedicated Bart News Network (BNN) channel — newest broadcast always plays first!
+  if (rawSlug === 'bart-news-network' || projectName.toLowerCase().startsWith('bnn-')) {
+    return {
+      seriesId: 'bart-news-network',
+      seriesTitle: '📺 Bart News Network (BNN)',
+      chapterNumber: null,
+      isBook: false,
+    };
+  }
+
   if (chapterNumber !== null) {
     const cleanId = rawSlug.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'book-series';
     const prettyTitle = cleanId
@@ -245,11 +255,16 @@ async function scanLibrary(): Promise<SeriesGroup[]> {
       }
     } else {
       g.episodes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      if (g.id === 'bart-news-network') {
+        g.subtitle = '🎙️ Martin Reyes · Daily Broadcasts';
+      }
     }
   }
 
-  // Books first (most episodes first), Shorts last
+  // BNN News Network first, then Books (most episodes first), Shorts last
   result.sort((a, b) => {
+    if (a.id === 'bart-news-network') return -1;
+    if (b.id === 'bart-news-network') return 1;
     if (a.isBook !== b.isBook) return a.isBook ? -1 : 1;
     return b.episodes.length - a.episodes.length;
   });
